@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.5"""
+"""FlashThemes Export Tool 1.0.6"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -1558,11 +1558,10 @@ def main():
     a = p.parse_args()
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.5")
+        print("FlashThemes Export Tool 1.0.6")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos, imports, characters and pages are saved.")
-        print("Your files will go here:", a.out, flush=True)
     if any(not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", x) for x in a.cc_theme):
         p.error("Invalid theme ID")
     if a.characters_only and (a.catalog_dir or a.screenshots_only or a.skip_characters):
@@ -1607,6 +1606,8 @@ def main():
         or a.out.resolve().is_relative_to(a.profile.resolve())
     ):
         p.error("Keep browser profiles outside backup folders")
+    a.out = a.out.resolve()
+    print("Backup destination:", a.out, flush=True)
     import selenium
 
     print("Selenium", selenium.__version__)
@@ -1649,6 +1650,7 @@ def main():
             if a.user_id and a.user_id != s.uid:
                 raise Stop("Owner mismatch")
             s.root = a.out / s.uid
+            print("Your export folder:", s.root, flush=True)
             return int(export_libraries(s))
         s.scan()
         print("Your export folder:", s.root.resolve(), flush=True)
@@ -1675,7 +1677,18 @@ def main():
             input("Press Enter to close the browser. ")
         raise
     finally:
-        d.quit()
+        try:
+            d.quit()
+        finally:
+            show_folder(getattr(s, "root", a.out))
+
+
+def show_folder(folder):
+    folder = folder.resolve()
+    print("\nYOUR BACKUP FOLDER" if folder.is_dir() else "\nBACKUP DESTINATION (folder not created)", flush=True)
+    print(folder, flush=True)
+    if folder.is_dir() and sys.platform == "win32":
+        print("Press Windows + R, paste the path above and press Enter.", flush=True)
 
 
 def run():

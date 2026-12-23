@@ -197,3 +197,16 @@ class FeedTests(unittest.TestCase):
                 self.assertFalse(clicked)
                 session.expand_for_capture('home')
             self.assertEqual(len(clicked),expected)
+
+class FolderTests(unittest.TestCase):
+    def test_folder_message(self):
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / 'My exports' / '1234'
+            for exists in (False, True):
+                if exists:
+                    folder.mkdir(parents=True)
+                with redirect_stdout(io.StringIO()) as output:
+                    b.show_folder(folder)
+                self.assertIn(str(folder.resolve()), output.getvalue())
+                self.assertEqual('folder not created' in output.getvalue(), not exists)
