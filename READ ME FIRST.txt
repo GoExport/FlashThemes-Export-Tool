@@ -1,4 +1,4 @@
-FlashThemes Export Tool 1.0.3
+FlashThemes Export Tool 1.0.4
 
 Extract the entire download before starting. Keep the _internal folder.
 
@@ -11,6 +11,7 @@ Open Dashboard > Videos. Press Enter in the tool if asked.
 Leave both windows open. Scrolling is normal.
 
 Find FlashThemes-backup in your home folder.
-Check videos, report.json and imports/index.json for missing items.
+Open videos for your projects and Characters for your designs.
+Check report.json, Characters/index.json and imports/index.json for missing items.
 Keep your backup private. Never share cookies or passwords.
 Read README.md for help with missing uploads or browser setup.

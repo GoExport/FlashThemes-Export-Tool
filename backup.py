@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.3"""
+"""FlashThemes Export Tool 1.0.4"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -886,6 +886,23 @@ def run_characters(session):
     return characters.run(session, sys.modules[__name__])
 
 
+def export_libraries(session):
+    args = session.args
+    if args.screenshots_only or args.skip_imports:
+        return False
+    if args.characters_only:
+        return run_characters(session)
+    imports_failed = run_imports(session)
+    if imports_failed:
+        session.errors.append("See imports/index.json")
+    characters_failed = False
+    if not args.starters_only and not args.skip_characters and not args.catalog_dir:
+        characters_failed = run_characters(session)
+        if characters_failed:
+            session.errors.append("See Characters/index.json")
+    return imports_failed or characters_failed
+
+
 def run_imports(session):
     root = session.root
     archive = Archive(root, session.fetch)
@@ -1441,6 +1458,7 @@ def main():
     )
     modes = p.add_mutually_exclusive_group()
     modes.add_argument("--characters-only", action="store_true", help="Save Character Creator designs and thumbnails only")
+    p.add_argument("--skip-characters", action="store_true", help="Skip the separate Character Creator library")
     p.add_argument("--cc-theme", action="append", default=[], type=str, help="Additional Character Creator theme ID")
     modes.add_argument("--imports-only", action="store_true")
     modes.add_argument("--starters-only", action="store_true")
@@ -1454,14 +1472,14 @@ def main():
     a = p.parse_args()
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.3")
+        print("FlashThemes Export Tool 1.0.4")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
-        print("3. Leave the browser open while your videos and pages are saved.")
+        print("3. Leave the browser open while your videos, imports, characters and pages are saved.")
         print("Your files will go here:", a.out, flush=True)
     if any(not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", x) for x in a.cc_theme):
         p.error("Invalid theme ID")
-    if a.characters_only and (a.catalog_dir or a.screenshots_only):
+    if a.characters_only and (a.catalog_dir or a.screenshots_only or a.skip_characters):
         p.error("Character Creator discovery needs a live sign-in")
     if a.catalog_dir and not any(a.catalog_dir.glob("*-0.json")):
         p.error("No category-0.json files found")
@@ -1545,15 +1563,12 @@ def main():
             if a.user_id and a.user_id != s.uid:
                 raise Stop("Owner mismatch")
             s.root = a.out / s.uid
-            if a.characters_only:
-                return int(run_characters(s))
-            return int(run_imports(s))
+            return int(export_libraries(s))
         s.scan()
         print("Your export folder:", s.root.resolve(), flush=True)
         if not a.screenshots_only:
             s.download()
-        if not a.screenshots_only and not a.skip_imports and run_imports(s):
-            s.errors.append("See imports/index.json")
+        export_libraries(s)
         s.pages()
         s.record()
         if a.screenshots_only:

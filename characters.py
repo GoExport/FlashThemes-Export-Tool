@@ -104,6 +104,12 @@ def run(session, api):
     themes.update(session.args.cc_theme)
     report = {'themes': {}, 'characters': {}, 'errors': []}
     dest = root / 'Characters' / 'index.json'
+    if dest.is_file():
+        previous = api.json.loads(dest.read_bytes())
+        if previous.get("characters") and not previous.get("errors") and all(
+            r.get("file") and not r.get("issues") for r in previous["characters"].values()
+        ):
+            api.save(dest.with_suffix(".previous.json"), previous)
     common = dict(userId=session.uid, movieOwnerId=session.uid, themeId='custom', isLogin='1')
     try:
         available = themes_from_xml(session.fetch('/goapi/getThemeList/', dict(common, tlist='2016')), api)
@@ -116,6 +122,7 @@ def run(session, api):
     except Exception:
         report['errors'].append('theme discovery failed, using known themes')
     rows = {}
+    print('Checking', len(themes), 'themes for your own characters', flush=True)
     for theme in sorted(themes):
         seen = set()
         print('Checking Character Creator library', theme, flush=True)
@@ -144,11 +151,12 @@ def run(session, api):
                 report['errors'].append(theme + ' ' + (str(e) if isinstance(e, api.Missing) else type(e).__name__))
                 break
         report['themes'][theme] = len(seen)
+        report.setdefault('themeIds', {})[theme] = sorted(seen)
         api.save(dest, report)
     for key, row in rows.items():
         report['characters'][key] = dict(meta=api.metadata(row), pending=True, issues=[])
     if not rows:
-        report['errors'].append('No Creator entries returned. Check your Studio library.')
+        print('No Character Creator designs returned. If you expected designs, check your Studio library.')
     api.save(dest, report)
     for i, (key, row) in enumerate(rows.items(), 1):
         print('Character', i, 'of', len(rows), key, flush=True)
@@ -157,6 +165,7 @@ def run(session, api):
         record.pop('pending')
         api.save(dest, report)
     count = sum('file' in rec for rec in report['characters'].values())
+    print('Unique characters found', len(rows), 'across', len(themes), 'theme checks')
     print('Character definitions saved', count, 'of', len(rows), 'See Characters/index.json')
     return bool(report['errors'] or any(rec['issues'] for rec in report['characters'].values()))
 

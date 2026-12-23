@@ -46,3 +46,18 @@ class Characters(unittest.TestCase):
     def test_invalid_response(self):
         with self.assertRaises(backup.Missing):
             characters.definition(b'<html><body/></html>',backup)
+
+class MainExport(unittest.TestCase):
+    def test_library_modes(self):
+        from unittest.mock import patch
+        for mode in ('normal','imports_only','skip_imports','skip_characters',
+                     'characters_only','screenshots_only','starters_only','catalog_dir'):
+            args = SimpleNamespace(**{flag: flag == mode for flag in (
+                'imports_only','skip_imports','skip_characters','characters_only',
+                'screenshots_only','starters_only','catalog_dir')})
+            session = SimpleNamespace(args=args,errors=[])
+            with patch.object(backup,'run_imports',return_value=True) as imports, patch.object(
+                    backup,'run_characters',return_value=False) as creator:
+                backup.export_libraries(session)
+                self.assertEqual(creator.call_count,int(mode in ('normal','imports_only','characters_only')))
+                self.assertEqual(imports.call_count,int(mode not in ('skip_imports','characters_only','screenshots_only')))
