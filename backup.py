@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.2"""
+"""FlashThemes Export Tool 1.0.3"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -659,7 +659,7 @@ fetch('/videomaker/custom/full',{credentials:'same-origin',mode:'same-origin'}).
  const ut=field('ut');
  window.__ftCatalogBody=(path,data)=>{
   if(path==='/api_v2/assets/imported')return value?JSON.stringify({utk:value,data}):null;
-  if(['/goapi/getUserAssetsXml/','/goapi/getUserFontList/'].includes(path))
+  if(['/goapi/getUserAssetsXml/','/goapi/getUserFontList/','/goapi/getThemeList/','/goapi/getCcCharCompositionXml/'].includes(path))
    return new URLSearchParams(Object.assign({},data,ut?{ut}:{})).toString();
   throw Error('Invalid route');
  };
@@ -881,6 +881,11 @@ def online_catalog(session, label, page, routes):
     return rows, more
 
 
+def run_characters(session):
+    import characters
+    return characters.run(session, sys.modules[__name__])
+
+
 def run_imports(session):
     root = session.root
     archive = Archive(root, session.fetch)
@@ -907,7 +912,7 @@ def run_imports(session):
         records = report["categories"][label] = []
         seen = set()
         for page in range(session.args.max_pages):
-            print("Listing", label, "page", page + 1, flush=True)
+            print("Listing", "Imported SWF characters" if label == "Characters" else label, "page", page + 1, flush=True)
             try:
                 if session.args.catalog_dir:
                     src = session.args.catalog_dir / f"{label}-{page}.json"
@@ -1095,7 +1100,7 @@ class Session:
         return data
 
     def record(self):
-        if getattr(self.args, "imports_only", False) or getattr(
+        if getattr(self.args, "characters_only", False) or getattr(self.args, "imports_only", False) or getattr(
             self.args, "starters_only", False
         ):
             return
@@ -1435,6 +1440,8 @@ def main():
         "--page-wait", type=int, default=30, help="Seconds per page readiness phase"
     )
     modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--characters-only", action="store_true", help="Save Character Creator designs and thumbnails only")
+    p.add_argument("--cc-theme", action="append", default=[], type=str, help="Additional Character Creator theme ID")
     modes.add_argument("--imports-only", action="store_true")
     modes.add_argument("--starters-only", action="store_true")
     modes.add_argument("--skip-imports", action="store_true")
@@ -1447,11 +1454,15 @@ def main():
     a = p.parse_args()
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.2")
+        print("FlashThemes Export Tool 1.0.3")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos and pages are saved.")
         print("Your files will go here:", a.out, flush=True)
+    if any(not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", x) for x in a.cc_theme):
+        p.error("Invalid theme ID")
+    if a.characters_only and (a.catalog_dir or a.screenshots_only):
+        p.error("Character Creator discovery needs a live sign-in")
     if a.catalog_dir and not any(a.catalog_dir.glob("*-0.json")):
         p.error("No category-0.json files found")
     if (a.imports_only or a.starters_only) and a.screenshots_only:
@@ -1526,7 +1537,7 @@ def main():
         guard(d)
         if urlsplit(d.current_url).path.rstrip("/") != "/dashboard":
             raise Stop("Expected Dashboard > Videos")
-        if a.imports_only or a.starters_only:
+        if a.imports_only or a.starters_only or a.characters_only:
             info = wait_for(lambda: d.execute_script(SCAN))
             if not info or len(info["owners"]) != 1:
                 raise Stop("Cannot verify dashboard owner")
@@ -1534,6 +1545,8 @@ def main():
             if a.user_id and a.user_id != s.uid:
                 raise Stop("Owner mismatch")
             s.root = a.out / s.uid
+            if a.characters_only:
+                return int(run_characters(s))
             return int(run_imports(s))
         s.scan()
         print("Your export folder:", s.root.resolve(), flush=True)

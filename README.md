@@ -34,6 +34,16 @@ Open **videos** and compare the ZIP count with your dashboard, including drafts.
 
 This tool does not unlock protected assets or copy the full Community Library. Missing thumbnails, unsupported fonts and unavailable character parts can affect playback in other editors. Keep the originals even if a project fails to open.
 
+## Character Creator designs (experimental)
+
+The normal Characters listing covers imported SWFs. To check designs created in Character Creator, run the separate test from the extracted folder in PowerShell.
+
+    .\FlashThemes-Export-Tool.exe --characters-only --out "$HOME\FlashThemes-backup"
+
+From source use `py backup.py --characters-only` in the same folder as your previous run. Choose the same output directory so the tool can reuse original project ZIPs. The tool checks the theme list, family, cc2 and themes in existing projects. Add another known ID with `--cc-theme ID`. Live theme discovery, filters and standalone XML retrieval still need confirmation.
+
+Check **Characters/index.json**. Each character gets a folder named after its ID. A thumbnail alone cannot restore a character. A project snapshot can be older than your latest edits. The tool keeps XML references to unavailable parts and skips protected components.
+
 ## Python and advanced options
 
 Use Python 3.12. From the source folder run the following commands. Replace `py` with `python3` on Mac or Linux. A virtual environment is recommended.
