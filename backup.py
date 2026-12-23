@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.1"""
+"""FlashThemes Export Tool 1.0.2"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -18,6 +18,10 @@ KINDS = {
     "sound": "sound",
     "video": "video",
 }
+
+
+class StudioUnavailable(Exception):
+    pass
 
 
 class Stop(Exception):
@@ -642,7 +646,15 @@ fetch('/videomaker/custom/full',{credentials:'same-origin',mode:'same-origin'}).
  if(!r.ok){done(r.status);return}
  const page=await r.text();
  if(/anubis_challenge|<title>.*captcha/i.test(page)){done(403);return}
- const field=(name)=>{const re=new RegExp('\\b'+name+'["\']?\\s*[:=]\\s*["\']?([A-Za-z0-9_-]+)');return (page.match(re)||[])[1]};
+ // Also accept HTML-escaped FlashVars and percent-encoded form fields.
+ const fields=page.replace(/&(?:quot|#34|#x22);/gi,'"').replace(/&amp;/gi,'&')
+   .replace(/%22/gi,'"').replace(/%3D/gi,'=').replace(/%3A/gi,':').replace(/%26/gi,'&')
+   .replace(/\\"/g,'"');
+ const field=name=>{
+   const re=new RegExp('\\b'+name+'["\']?\\s*[:=]\\s*["\']?([A-Za-z0-9_-]+)','i');
+   const match=fields.match(re);
+   return match && !/^(null|undefined|false)$/i.test(match[1]) ? match[1] : null;
+ };
  const value=field('utk')||field('userToken')||field('user_token');
  const ut=field('ut');
  window.__ftCatalogBody=(path,data)=>{
@@ -838,15 +850,54 @@ def imported_file(archive, user, label, row):
     return dict(file=target.relative_to(archive.root).as_posix(), issues=[])
 
 
+def online_catalog(session, label, page, routes):
+    kind, count = CATALOGS[label]
+    path, form = catalog_request(label, page, session.uid)
+    if routes.get(label) != "xml":
+        try:
+            raw = session.fetch(path, form)
+        except StudioUnavailable:
+            if path != "/api_v2/assets/imported":
+                raise Missing("Studio form unavailable") from None
+        else:
+            routes[label] = "studio" if path.startswith("/api") else "form"
+            return listing(raw, kind, count)
+    if page and routes.get(label) != "xml":
+        raise Missing("Studio session changed during pagination")
+    routes[label] = "xml"
+    print("Trying the signed-in XML library for", label, flush=True)
+    form.update(userId=session.uid, movieOwnerId=session.uid, themeId="custom", isLogin="1")
+    raw = session.fetch("/goapi/getUserAssetsXml/", form)
+    rows, more = listing(raw, kind, count)
+    allowed = {"movie": {"movie"}, "bg": {"background", "bg"},
+               "sound": {"sound"}, "prop": {"prop"}, "video": {"prop", "video"}}
+    if not rows:
+        # Some old servers return a generic empty UGC document for unknown types.
+        raise Missing("XML library returned no entries. Check this category in Studio.")
+    if any(r.get("element") not in allowed[kind] or not r.get("id") for r in rows):
+        raise Missing("XML library returned the wrong category")
+    if kind == "video" and any(r["element"] == "prop" and r.get("subtype") != "video" for r in rows):
+        raise Missing("XML library did not return video props")
+    return rows, more
+
+
 def run_imports(session):
     root = session.root
     archive = Archive(root, session.fetch)
-    report = {"categories": {}, "errors": []}
+    report = {"categories": {}, "errors": [], "routes": {}}
     dest = (
         root
         / "imports"
         / ("starters.json" if session.args.starters_only else "index.json")
     )
+
+    if dest.exists():
+        old = json.loads(dest.read_bytes())
+        if old.get("categories") and not old.get("errors") and all(
+            row.get("file") and not row.get("issues") and not row.get("pending")
+            for group in old["categories"].values() for row in group
+        ):
+            save(dest.with_suffix(".previous.json"), old)
 
     def write():
         save(dest, report)
@@ -864,9 +915,11 @@ def run_imports(session):
                         print("No local catalog for", label)
                         raise Missing("missing " + label + "-0.json")
                     raw = src.read_bytes()
+                    rows, more = listing(raw, kind, count)
+                    report["routes"][label] = "local"
                 else:
-                    raw = session.fetch(*catalog_request(label, page, session.uid))
-                rows, more = listing(raw, kind, count)
+                    rows, more = online_catalog(session, label, page, report["routes"])
+                print(label, "entries on this page", len(rows), flush=True)
             except Stop:
                 raise
             except Exception as e:
@@ -999,9 +1052,7 @@ class Session:
             self.args.delay = max(4, self.args.delay)
             raise Stop(f"HTTP {status}. Cooldown of {wait}s enforced before retry.")
         if status == -3:
-            raise Missing(
-                "Studio catalog session unavailable. Use --catalog-dir with response JSON"
-            )
+            raise StudioUnavailable()
         if status == -2:
             raise Stop(
                 "Fetch failed. Check network or a blocked cross-origin redirect."
@@ -1396,7 +1447,7 @@ def main():
     a = p.parse_args()
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.1")
+        print("FlashThemes Export Tool 1.0.2")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos and pages are saved.")

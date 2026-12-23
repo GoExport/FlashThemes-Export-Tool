@@ -30,7 +30,7 @@ If your computer blocks the unsigned app, ask a trusted adult or use the Python 
 
 Open **videos** and compare the ZIP count with your dashboard, including drafts. Keep **originals** too. Check **report.json** for missing files. **pages** contains screenshots. Keep the whole folder private and copy it to another drive. Run again in the same location to resume. Use a fresh output folder for a new snapshot after editing projects.
 
-**Imports can be incomplete.** The tool tries to list starters, backgrounds, imported characters, props, fonts, videos and sounds. Automatic Studio access can fail even when your dashboard works. Check **imports/index.json** for errors. An empty list after a catalog error does not mean you have no uploads. The tested fallback uses saved catalog responses. Starters have their own **Starters** folder.
+**Imports can be incomplete.** The tool tries to list starters, backgrounds, imported characters, props, fonts, videos and sounds. If the Studio field is missing, the tool automatically tries the XML library. That fallback is experimental. Automatic Studio access can fail even when your dashboard works. Check **imports/index.json** for errors. An empty list after a catalog error does not mean you have no uploads. The tested fallback uses saved catalog responses. Starters have their own **Starters** folder.
 
 This tool does not unlock protected assets or copy the full Community Library. Missing thumbnails, unsupported fonts and unavailable character parts can affect playback in other editors. Keep the originals even if a project fails to open.
 
@@ -53,4 +53,4 @@ The optional community.py script is an experimental conversion helper. It can ch
 
 ## Building
 
-The GitHub Actions workflow tests Python, builds native console apps with PyInstaller and checks each executable. Updating VERSION on master requests a new release. The release job runs only after every platform passes. See LICENSE for GPLv3.
+The GitHub Actions workflow tests Python, builds native console apps with PyInstaller and checks each executable. Updating VERSION on master requests a new release. Windows and Linux publish first. Mac packages are attached separately as they finish. See LICENSE for GPLv3.

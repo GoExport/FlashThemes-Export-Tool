@@ -142,3 +142,30 @@ class ContainerTests(unittest.TestCase):
                 self.assertEqual(item['file'],'imports/Videos/11112222.mp4')
                 self.assertEqual((a.root/item['file']).read_bytes(),data)
             self.assertEqual(calls,['/goapi/getAsset/11112222.flv'])
+
+class DiscoveryTests(unittest.TestCase):
+    def test_xml_route(self):
+        for label, entry in [('Starters','movie'), ('Backdrops','background'),
+                             ('Props','prop'), ('Sound','sound'), ('Videos','prop subtype="video"')]:
+            paths = []
+            def fetch(path, form):
+                paths.append(path)
+                if path.startswith('/api'):
+                    raise b.StudioUnavailable()
+                self.assertEqual(form['movieOwnerId'], '123')
+                return f'<ugc more="0"><{entry} id="123"/></ugc>'.encode()
+            routes = {}
+            session = SimpleNamespace(uid='123',fetch=fetch)
+            rows, more = b.online_catalog(session,label,0,routes)
+            self.assertEqual(len(rows),1)
+            self.assertFalse(more)
+            self.assertEqual(routes[label],'xml')
+            self.assertEqual(paths,['/api_v2/assets/imported','/goapi/getUserAssetsXml/'])
+
+    def test_reject_wrong_category_and_stop_on_challenge(self):
+        s = SimpleNamespace(uid='123',fetch=lambda *args:b'<ugc><prop id="1.png"/></ugc>')
+        self.assertRaises(b.Missing,b.online_catalog,s,'Videos',0,{'Videos':'xml'})
+        def stop(*args):
+            raise b.Stop('challenge')
+        s.fetch = stop
+        self.assertRaises(b.Stop,b.online_catalog,s,'Sound',0,{})

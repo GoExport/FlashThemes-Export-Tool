@@ -14,13 +14,11 @@ jobs:
       matrix:
         include:
           - {runner: windows-2022, platform: Windows-x64}
-          - {runner: macos-15, platform: Mac-Apple-Silicon}
-          - {runner: macos-15-intel, platform: Mac-Intel}
           - {runner: ubuntu-22.04, platform: Linux-x64}
           - {runner: ubuntu-24.04-arm, platform: Linux-ARM64}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
-    steps:
+    steps: &package_steps
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -55,6 +53,16 @@ jobs:
           name: package-${{ matrix.platform }}
           path: packages/*
           if-no-files-found: error
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, platform: Mac-Apple-Silicon}
+          - {runner: macos-15-intel, platform: Mac-Intel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps: *package_steps
   release:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs: build
@@ -67,7 +75,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: package-*
+          pattern: package-[WL]*
           merge-multiple: true
           path: packages
       - name: Publish version
@@ -77,6 +85,27 @@ jobs:
           set -eu
           version=$(tr -d '\r\n' < VERSION)
           [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
-          test "$(ls packages | wc -l)" -eq 5
+          test "$(ls packages | wc -l)" -eq 3
           (cd packages && sha256sum * > SHA256SUMS.txt)
           gh release create "v$version" packages/* --target "$GITHUB_SHA" --title "FlashThemes Export Tool $version" --notes-file README.md
+
+  attach-macs:
+    needs: [release, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-Mac-*
+          merge-multiple: true
+          path: packages
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '\r\n' < VERSION)
+          (cd packages && sha256sum * > Mac-SHA256SUMS.txt)
+          gh release upload "v$version" packages/*
