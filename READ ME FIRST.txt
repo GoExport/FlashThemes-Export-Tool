@@ -1,0 +1,16 @@
+FlashThemes Export Tool 1.0
+
+Extract the entire download before starting. Keep the _internal folder.
+
+Windows    Double-click FlashThemes-Export-Tool.exe
+Mac        Open Start Export.command
+Linux      Run ./FlashThemes-Export-Tool in a terminal
+
+Sign in on the FlashThemes website in the browser that opens.
+Open Dashboard > Videos. Press Enter in the tool if asked.
+Leave both windows open. Scrolling is normal.
+
+Find FlashThemes-backup in your home folder.
+Check videos, report.json and imports/index.json for missing items.
+Keep your backup private. Never share cookies or passwords.
+Read README.md for help with missing uploads or browser setup.

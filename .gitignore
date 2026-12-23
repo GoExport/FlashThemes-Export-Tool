@@ -1,0 +1,10 @@
+FlashThemes-backup/
+catalogs/
+*.zip
+*.json
+*.log
+*.spec
+__pycache__/
+.venv/
+dist/
+build/

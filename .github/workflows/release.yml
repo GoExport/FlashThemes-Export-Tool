@@ -1,0 +1,82 @@
+name: Build and release FlashThemes Export Tool
+on:
+  push:
+    branches: [master]
+    paths: [VERSION]
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, platform: Windows-x64}
+          - {runner: macos-15, platform: Mac-Apple-Silicon}
+          - {runner: macos-15-intel, platform: Mac-Intel}
+          - {runner: ubuntu-22.04, platform: Linux-x64}
+          - {runner: ubuntu-24.04-arm, platform: Linux-ARM64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt "pyinstaller>=6.12,<7"
+      - run: python -m unittest
+      - run: python -m PyInstaller --noconfirm --onedir --console --name FlashThemes-Export-Tool --collect-all selenium backup.py
+      - name: Test and package
+        shell: bash
+        run: |
+          set -eu
+          app=FlashThemes-Export-Tool
+          version=$(tr -d '\r\n' < VERSION)
+          name="$app-$version-${{ matrix.platform }}"
+          folder="dist/$app"
+          "$folder/$app" --version | grep -F "FlashThemes Export Tool $version"
+          cp LICENSE README.md "READ ME FIRST.txt" "$folder/"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            printf '%s\n' '#!/bin/bash' 'cd "$(dirname "$0")" || exit 1' 'exec ./FlashThemes-Export-Tool' > "$folder/Start Export.command"
+            chmod +x "$folder/Start Export.command"
+          fi
+          mkdir packages
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -c "packages/$name.zip" "$folder"
+          else
+            tar -czf "packages/$name.tar.gz" -C dist "$app"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.platform }}
+          path: packages/*
+          if-no-files-found: error
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: packages
+      - name: Publish version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(tr -d '\r\n' < VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          test "$(ls packages | wc -l)" -eq 5
+          (cd packages && sha256sum * > SHA256SUMS.txt)
+          gh release create "v$version" packages/* --target "$GITHUB_SHA" --title "FlashThemes Export Tool $version" --notes-file README.md
