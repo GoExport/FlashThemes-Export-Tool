@@ -53,13 +53,21 @@ jobs:
           name: package-${{ matrix.platform }}
           path: packages/*
           if-no-files-found: error
-  mac:
+  intel:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15, platform: Mac-Apple-Silicon}
           - {runner: macos-15-intel, platform: Mac-Intel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps: *package_steps
+  silicon:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-26, platform: Mac-Apple-Silicon}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps: *package_steps
@@ -89,8 +97,8 @@ jobs:
           (cd packages && sha256sum * > SHA256SUMS.txt)
           gh release create "v$version" packages/* --target "$GITHUB_SHA" --title "FlashThemes Export Tool $version" --notes-file README.md
 
-  attach-macs:
-    needs: [release, mac]
+  attach-intel:
+    needs: [release, intel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -100,12 +108,33 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: package-Mac-*
+          pattern: package-Mac-Intel
           merge-multiple: true
           path: packages
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(tr -d '\r\n' < VERSION)
-          (cd packages && sha256sum * > Mac-SHA256SUMS.txt)
+          (cd packages && sha256sum * > Mac-Intel-SHA256SUMS.txt)
+          gh release upload "v$version" packages/*
+
+  attach-silicon:
+    needs: [release, silicon]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-Mac-Apple-Silicon
+          merge-multiple: true
+          path: packages
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '\r\n' < VERSION)
+          (cd packages && sha256sum * > Mac-Apple-Silicon-SHA256SUMS.txt)
           gh release upload "v$version" packages/*
