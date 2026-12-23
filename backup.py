@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.4"""
+"""FlashThemes Export Tool 1.0.5"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -536,7 +536,16 @@ let ok=document.readyState==='complete';
 switch(location.hash){
  case '#main': ok=ok && /news\s*feed/i.test(text);break;
  case '#videos': ok=ok && !!Array.from(document.querySelectorAll('#animation_block')).find(visible);break;
- case '#friends': ok=ok && (/friends/i.test(heading)||/your friends|my friends/i.test(text));break;
+ case '#friends': {
+   const block=document.querySelector('#friend_block');
+   const list=block && block.querySelector('#friend_container #friends');
+   const title=block && block.querySelector('h2');
+   const count=title && title.innerText.match(/\(\s*([0-9,]+)\s*\)/);
+   ok=!!(ok && block && visible(block) && title && visible(title) && list &&
+        ((count && Number(count[1].replace(/,/g,''))===0) ||
+         Array.from(list.querySelectorAll('.friend')).some(visible)));
+   break;
+ }
  case '#badges': ok=ok && (/badges/i.test(heading)||/your badges|my badges/i.test(text));break;
  default: ok=ok && !!heading.trim();
 }
@@ -546,6 +555,37 @@ const pending=imgs.some(i=>i.src && !i.complete);
 return [ok,!busy && !pending && (!document.fonts||document.fonts.status==='loaded'),
  root.scrollHeight,root.scrollWidth,text.length,imgs.length,imgs.filter(i=>i.naturalWidth>0).length];
 """
+
+
+# Scope expansion to a single unambiguous append control. Never follow page links.
+MORE_STATE = r"""
+const start=arguments[0];
+const root=document.scrollingElement || document.documentElement;
+const dimensions=[root.scrollHeight, root.scrollWidth];
+const controls=Array.from(document.querySelectorAll('a,button,[role=button]')).filter(e=>{
+ const text=e.innerText.trim().replace(/\s+/g,' ');
+ if(!/^(?:(?:load|show) )?more(?:\.{3}|…)?$/i.test(text))return false;
+ if(!e.getClientRects().length || getComputedStyle(e).visibility!=='visible' ||
+    e.disabled || e.closest('form,nav,footer,.page_nav,.disablednav,[aria-disabled=true]'))return false;
+ const href=(e.getAttribute('href')||'').trim();
+ return !href || href==='#' || /^javascript:\s*(?:;|void\s*\(0\);?|goVoid\(\);?)$/i.test(href);
+});
+if(controls.length!==1)return [false,...dimensions];
+if(start){
+ const e=controls[0];
+ e.scrollIntoView({block:'center'});
+ e.click();
+}
+return [true,...dimensions];
+"""
+
+
+def screenshot_limit(value):
+    if value == 'all':
+        return None
+    if not re.fullmatch(r'[0-9]{1,6}', value):
+        raise argparse.ArgumentTypeError("Choose 0, a positive number, or all")
+    return int(value)
 
 
 def prepare_page(d, timeout):
@@ -1247,6 +1287,49 @@ class Session:
                     print("  Incomplete:", entry["issues"][0])
                 self.record()
 
+    def expand_for_capture(self, label):
+        limit = self.args.screenshot_more
+        if limit == 0 or label not in ("home", "profile", "public-videos", "favorites"):
+            return
+        d = self.d
+        url = d.current_url
+        count = 0
+        timeout = self.args.page_wait
+
+        def ready():
+            guard(d)
+            if d.current_url != url:
+                raise Stop("Page changed during screenshot preparation")
+            state = d.execute_script(PAGE_STATE)
+            return state if state[0] and state[1] else None
+
+        while limit is None or count < limit:
+            before = wait_for(ready, timeout)
+            if not before:
+                break
+            found, height, width = d.execute_script(MORE_STATE, False)
+            if not found:
+                break
+            if width * (height + max(height // (count + 1), 1000)) > 155000000:
+                self.errors.append(label + " stopped expanding near the screenshot size limit")
+                break
+            self.pause()
+            guard(d)
+            if d.current_url != url or not d.execute_script(MORE_STATE, True)[0]:
+                break
+            count += 1
+            print("Loading more", label, count, flush=True)
+
+            def grew():
+                after = ready()
+                return after and after[2] > height and (after[4] > before[4] or after[5] > before[5])
+
+            if not wait_for(grew, timeout):
+                self.errors.append(label + " stopped expanding because the page did not grow")
+                break
+            time.sleep(0.5)
+        self.report.setdefault("screenshot_expansions", {})[label] = count
+
     def pages(self):
         if self.args.no_screenshots:
             return
@@ -1272,6 +1355,7 @@ class Session:
                 if d.current_url.rstrip("/") != (SITE + path).rstrip("/"):
                     self.errors.append("redirect " + label)
                     continue
+                self.expand_for_capture(label)
                 self.shot(label)
             except Stop:
                 raise
@@ -1434,6 +1518,8 @@ def main():
         "--chromium-profile", type=Path, help="Full Profile Path from chrome://version"
     )
     p.add_argument("--max-pages", type=int, default=100)
+    p.add_argument("--screenshot-more", type=screenshot_limit, default=3, metavar="N|all",
+                   help="Load up to N more batches per feed before one screenshot (default 3, 0 skips, all until exhausted or size limit)")
     p.add_argument("--skip-home", action="store_true", help="Omit the news feed")
     p.add_argument("--no-screenshots", action="store_true")
     p.add_argument(
@@ -1472,7 +1558,7 @@ def main():
     a = p.parse_args()
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.4")
+        print("FlashThemes Export Tool 1.0.5")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos, imports, characters and pages are saved.")

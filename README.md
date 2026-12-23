@@ -22,7 +22,7 @@ Open **Assets** on the release page. Skip the two files called Source code unles
 2. On Windows, right-click the ZIP and choose **Extract All**. Open the extracted folder and double-click **FlashThemes-Export-Tool.exe**. Keep the folder together. On Mac, extract the archive and open **Start Export.command**. On Linux, extract it and run `./FlashThemes-Export-Tool` in a terminal from that folder.
 3. Sign in on the FlashThemes website in the new browser window. Complete any verification there. Never send anyone your password or cookies.
 4. Open **Dashboard > Videos**. If the tool asks, switch back to its window and press **Enter** once.
-5. Leave both windows open. Each page gets one screenshot per run. Only the video backup expands the dashboard list. The page may scroll while it saves screenshots. When finished, open **FlashThemes-backup** in your home folder, then open the numbered folder. On Windows, press Windows + R and enter `%USERPROFILE%\FlashThemes-backup`.
+5. Leave both windows open. Each page gets one screenshot per run. On feeds, the tool clicks More up to three times before saving one picture. It leaves numbered Next buttons alone. The page may scroll while it saves screenshots. When finished, open **FlashThemes-backup** in your home folder, then open the numbered folder. On Windows, press Windows + R and enter `%USERPROFILE%\FlashThemes-backup`.
 
 If your computer blocks the unsigned app, ask a trusted adult or use the Python instructions below. Do not disable your security settings.
 
@@ -54,6 +54,7 @@ Use Python 3.12. From the source folder run the following commands. Replace `py`
 Command-line runs save into the current folder by default. Use `--out` to choose a different location. To reuse the Windows app's output in PowerShell, append `--out "$HOME\FlashThemes-backup"`.
 
 - `--browser firefox` or `--browser edge` selects another browser. Use `--driver` with a matching local driver if automatic setup fails, especially on ARM Linux. Older browsers are experimental.
+- `--screenshot-more all` keeps expanding supported feeds until More disappears, progress stops or the image approaches the size limit. This can take a long time. Use `--screenshot-more 0` for the initial view or choose a number. This does not limit video downloads.
 - `--skip-home` skips the news feed. `--no-screenshots` skips all page captures.
 - `--skip-imports` saves dashboard projects and pages only.
 - `--imports-only --catalog-dir catalogs` reads local listings and still uses the signed-in browser for files. Use only your own responses. Save only Response bodies from the editor's Network panel. Never save requests, headers or cookies. Use Starters-0.json, Backdrops-0.json, Characters-0.json, Props-0.json, Text-0.json, Videos-0.json and Sound-0.json. Increase the number for additional pages. Characters uses getUserAssetsXml and Text uses getUserFontList. The others use assets/imported with movie, bg, prop, prop with video subtype, and sound respectively.

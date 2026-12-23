@@ -1,4 +1,4 @@
-FlashThemes Export Tool 1.0.4
+FlashThemes Export Tool 1.0.5
 
 Extract the entire download before starting. Keep the _internal folder.
 
@@ -8,7 +8,7 @@ Linux      Run ./FlashThemes-Export-Tool in a terminal
 
 Sign in on the FlashThemes website in the browser that opens.
 Open Dashboard > Videos. Press Enter in the tool if asked.
-Leave both windows open. Scrolling is normal.
+Leave both windows open. Feeds may expand three times before one picture is saved.
 
 Find FlashThemes-backup in your home folder.
 Open videos for your projects and Characters for your designs.

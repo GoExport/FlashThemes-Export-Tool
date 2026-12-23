@@ -78,9 +78,10 @@ class CaptureTests(unittest.TestCase):
             d = Mock()
             d.get.side_effect = lambda url: setattr(d, 'current_url', url)
             d.execute_script.return_value = []
-            s = b.Session(d, SimpleNamespace(no_screenshots=False, skip_home=skip, max_pages=10))
+            s = b.Session(d, SimpleNamespace(no_screenshots=False, skip_home=skip, max_pages=10, screenshot_more=3, page_wait=2))
             s.uid = '1234'
             shots = []
+            s.expand_for_capture = Mock()
             s.shot = lambda name: shots.append(name) or True
             s.pause = s.record = lambda: None
             with patch.object(b, 'guard'), patch.object(b.time, 'sleep'):
@@ -89,7 +90,8 @@ class CaptureTests(unittest.TestCase):
             if skip:
                 expected.remove('home')
             self.assertEqual(shots, expected)
-            d.execute_script.assert_not_called()
+            self.assertFalse(s.errors)
+            self.assertEqual(s.expand_for_capture.call_count, 5 if skip else 6)
 
     def test_preview(self):
         png = io.BytesIO()
@@ -169,3 +171,29 @@ class DiscoveryTests(unittest.TestCase):
             raise b.Stop('challenge')
         s.fetch = stop
         self.assertRaises(b.Stop,b.online_catalog,s,'Sound',0,{})
+
+class FeedTests(unittest.TestCase):
+    def test_feed_limits(self):
+        from unittest.mock import Mock, patch
+        for value, expected in [('0',0), ('3',3), ('all',5)]:
+            driver = Mock(current_url=b.SITE+'/dashboard/#main')
+            clicked = []
+            def execute(script,*args):
+                height = 1000 + 200*len(clicked)
+                if script == b.PAGE_STATE:
+                    return [True,True,height,1000,height,0,0]
+                if script == b.MORE_STATE:
+                    if len(clicked) == 5:
+                        return [False,height,1000]
+                    if args[0]:
+                        clicked.append(True)
+                    return [True,height,1000]
+                raise AssertionError('unexpected page action')
+            driver.execute_script.side_effect = execute
+            session = b.Session(driver,SimpleNamespace(screenshot_more=b.screenshot_limit(value), page_wait=3))
+            session.pause = lambda: None
+            with patch.object(b,'guard'), patch.object(b.time,'sleep'):
+                session.expand_for_capture('friends')
+                self.assertFalse(clicked)
+                session.expand_for_capture('home')
+            self.assertEqual(len(clicked),expected)
