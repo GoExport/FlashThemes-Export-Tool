@@ -22,7 +22,7 @@ Open **Assets** on the release page. Skip the two files called Source code unles
 2. On Windows, right-click the ZIP and choose **Extract All**. Open the extracted folder and double-click **FlashThemes-Export-Tool.exe**. Keep the folder together. On Mac, extract the archive and open **Start Export.command**. On Linux, extract it and run `./FlashThemes-Export-Tool` in a terminal from that folder.
 3. Sign in on the FlashThemes website in the new browser window. Complete any verification there. Never send anyone your password or cookies.
 4. Open **Dashboard > Videos**. If the tool asks, switch back to its window and press **Enter** once.
-5. Leave both windows open. The page may scroll while it saves screenshots. When finished, open **FlashThemes-backup** in your home folder, then open the numbered folder. On Windows, press Windows + R and enter `%USERPROFILE%\FlashThemes-backup`.
+5. Leave both windows open. Each page gets one screenshot per run. Only the video backup expands the dashboard list. The page may scroll while it saves screenshots. When finished, open **FlashThemes-backup** in your home folder, then open the numbered folder. On Windows, press Windows + R and enter `%USERPROFILE%\FlashThemes-backup`.
 
 If your computer blocks the unsigned app, ask a trusted adult or use the Python instructions below. Do not disable your security settings.
 

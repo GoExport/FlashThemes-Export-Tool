@@ -72,7 +72,7 @@ class ImportTests(unittest.TestCase):
         self.assertNotIn("utk", b.metadata(dict(utk="test", id="1")))
 
 class CaptureTests(unittest.TestCase):
-    def test_home(self):
+    def test_each_page_once(self):
         from unittest.mock import Mock, patch
         for skip in (False, True):
             d = Mock()
@@ -85,9 +85,11 @@ class CaptureTests(unittest.TestCase):
             s.pause = s.record = lambda: None
             with patch.object(b, 'guard'), patch.object(b.time, 'sleep'):
                 s.pages()
-            self.assertEqual([x for x in shots if x.startswith('home')], [] if skip else ['home-001'])
-            self.assertEqual(d.execute_script.call_count, 5)
-            self.assertIn('favorites-001', shots)
+            expected = ['videos', 'home', 'badges', 'friends', 'profile', 'public-videos', 'favorites']
+            if skip:
+                expected.remove('home')
+            self.assertEqual(shots, expected)
+            d.execute_script.assert_not_called()
 
     def test_preview(self):
         png = io.BytesIO()

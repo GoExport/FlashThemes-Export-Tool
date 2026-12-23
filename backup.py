@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0"""
+"""FlashThemes Export Tool 1.0.1"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -1199,35 +1199,7 @@ class Session:
                 if d.current_url.rstrip("/") != (SITE + path).rstrip("/"):
                     self.errors.append("redirect " + label)
                     continue
-                for n in range(1, self.args.max_pages + 1):
-                    if not self.shot(f"{label}-{n:03}"):
-                        break
-                    if label == "home":
-                        break
-                    buttons = d.execute_script("""
-                    return Array.from(document.querySelectorAll('a,button')).filter(e=>{
-                    if(!e.getClientRects().length || !/^(more|load more|next|next >)$/i.test(e.innerText.trim()) || e.disabled)return false;
-                    if(e.tagName==='BUTTON')return !e.form;
-                    return !e.href || /^javascript:(void|;|goVoid)/.test(e.href) ||
-                    (e.origin===location.origin && e.pathname===location.pathname && !e.search);
-                    })""")
-                    if not buttons:
-                        break
-                    if len(buttons) != 1 or n == self.args.max_pages:
-                        self.errors.append("pagination limit or ambiguity " + label)
-                        break
-                    sig = r"return document.body.innerText.replace(/[•\\s]/g,'')"
-                    old = d.execute_script(sig)
-                    self.pause()
-                    buttons[0].click()
-                    time.sleep(2)
-                    guard(d)
-                    if not wait_for(
-                        lambda: d.execute_script(sig) != old,
-                        getattr(self.args, "page_wait", 30),
-                    ):
-                        self.errors.append("pagination stalled " + label)
-                        break
+                self.shot(label)
             except Stop:
                 raise
             except Exception:
@@ -1424,7 +1396,7 @@ def main():
     a = p.parse_args()
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0")
+        print("FlashThemes Export Tool 1.0.1")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos and pages are saved.")
