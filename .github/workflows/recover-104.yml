@@ -1,0 +1,96 @@
+name: Recover missing Mac packages for 1.0.4
+on:
+  push:
+    branches: [master]
+    paths: [.github/workflows/recover-104.yml]
+permissions:
+  contents: read
+jobs:
+  silicon:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-26, platform: Mac-Apple-Silicon}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b392c48dd4b1ca95409abb451da431ae44b4ad6d
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt "pyinstaller>=6.12,<7"
+      - run: python -m unittest
+      - run: python -m PyInstaller --noconfirm --onedir --console --name FlashThemes-Export-Tool --collect-all selenium backup.py
+      - name: Test and package
+        shell: bash
+        run: |
+          set -eu
+          app=FlashThemes-Export-Tool
+          version=1.0.4
+          name="$app-$version-${{ matrix.platform }}"
+          folder="dist/$app"
+          "$folder/$app" --version | grep -F "FlashThemes Export Tool $version"
+          cp LICENSE README.md "READ ME FIRST.txt" "$folder/"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            printf '%s\n' '#!/bin/bash' 'cd "$(dirname "$0")" || exit 1' 'exec ./FlashThemes-Export-Tool' > "$folder/Start Export.command"
+            chmod +x "$folder/Start Export.command"
+          fi
+          mkdir packages
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -c "packages/$name.zip" "$folder"
+          else
+            tar -czf "packages/$name.tar.gz" -C dist "$app"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.platform }}
+          path: packages/*
+          if-no-files-found: error
+
+  attach-intel:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51439777993
+          pattern: package-Mac-Intel
+          merge-multiple: true
+          path: packages
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=1.0.4
+          (cd packages && sha256sum * > Mac-Intel-SHA256SUMS.txt)
+          gh release upload "v$version" packages/*
+
+  attach-silicon:
+    needs: silicon
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-Mac-Apple-Silicon
+          merge-multiple: true
+          path: packages
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=1.0.4
+          (cd packages && sha256sum * > Mac-Apple-Silicon-SHA256SUMS.txt)
+          gh release upload "v$version" packages/*
