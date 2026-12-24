@@ -44,7 +44,17 @@ From source use `py backup.py --characters-only` in the same folder as your prev
 
 Check **Characters/index.json**. Each character gets a folder named after its ID with a thumbnail and a ugc.char XML file when available. Counts for different themes can overlap. A thumbnail alone cannot restore a character. A project snapshot can be older than your latest edits. The tool keeps XML references to unavailable parts and skips protected components.
 
+## Open a project in Wrapper: Offline 2.1.0
+
+Open **videos** for movies or **Starters** for starters. Import the ZIP directly. The tool automatically repairs projects during export. Keep **originals** for recovery. Older backup folders may still contain a Wrapper Offline subfolder from a previous version. The tool leaves those files alone.
+
+The repair step uses new asset IDs, substitutes matching stock parts for likely custom parts when possible, and keeps characters editable. Supported imported-font captions become transparent pictures. You cannot edit their wording in Wrapper. Some MP3s are resampled to 44.1 kHz. Missing parts, unsupported fonts or effects can still prevent playback. Repeating an export replaces generated copies, so save your edits elsewhere.
+
+Already have a ZIP? Run `py backup.py --convert "My Movie.zip"` from source to save `My Movie (repaired).zip` beside it without signing in. The packaged executable also accepts `--convert`.
+
 ## Python and advanced options
+
+Source installs on Linux need Cairo development files and pkg-config. On macOS install cairo and pkg-config with Homebrew. The packaged app includes the conversion tools.
 
 Use Python 3.12. From the source folder run the following commands. Replace `py` with `python3` on Mac or Linux. A virtual environment is recommended.
 

@@ -48,16 +48,37 @@ class Tests(unittest.TestCase):
                     "42", "AbC", "//movie_thumbs/thumb-AbC.png"
                 )
             self.assertEqual(len(calls), 6)
+            copy = root / "videos" / result["file"]
+            self.assertTrue(Path(result["compatibility"]["file"]).samefile(copy))
+            self.assertEqual(list((root / "videos").rglob("*.zip")), [copy])
+            self.assertEqual(next((root / "originals").glob("*.zip")).read_bytes(), b"\0" + data)
+            self.assertTrue(copy.is_file())
             self.assertFalse(any("333" in p for p in calls))
             self.assertEqual(len(result["issues"]), 2)
             with ZipFile(root / "videos" / result["file"]) as z, ZipFile(
                 io.BytesIO(data)
             ) as original:
-                for n in original.namelist():
-                    self.assertEqual(z.read(n), original.read(n))
-                for n in ["thumbnail.png", "ugc.bg.100.png", "ugc.prop.222.png"]:
-                    self.assertEqual(z.read(n), buf.getvalue())
-                self.assertNotIn("ugc.sound.123.mp3", z.namelist())
+                self.assertNotIn(b"ugc.c-7.", z.read("movie.xml"))
+                self.assertEqual(z.read("thumbnail.png"), buf.getvalue())
+                for prefix in ("ugc.bg.", "ugc.prop."):
+                    name = next(n for n in z.namelist() if n.startswith(prefix))
+                    self.assertEqual(z.read(name), buf.getvalue())
+                self.assertFalse(any(n.startswith("ugc.sound.") for n in z.namelist()))
+
+    def test_starter_repair_and_retry(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = b.Archive(root, lambda path, form: sample() if form else b"")
+            result = archive.movie("42", "AbC", None, starter=True)
+            target = root / "Starters" / result["file"]
+            saved = target.read_bytes()
+            self.assertTrue(target.samefile(result["compatibility"]["file"]))
+            with patch("compat.convert", side_effect=ValueError("bad media")):
+                retry = archive.movie("42", "AbC", None, starter=True)
+            self.assertIn("error", retry["compatibility"])
+            self.assertEqual(target.read_bytes(), saved)
+            self.assertEqual(list((root / "Starters").rglob("*.zip")), [target])
 
     def test_interrupt(self):
         def fetch(path, form):

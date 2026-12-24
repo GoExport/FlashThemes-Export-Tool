@@ -1,4 +1,4 @@
-FlashThemes Export Tool 1.0.6
+FlashThemes Export Tool 1.0.7
 
 Extract the entire download before starting. Keep the _internal folder.
 
@@ -15,3 +15,6 @@ Open videos for your projects and Characters for your designs.
 Check report.json, Characters/index.json and imports/index.json for missing items.
 Keep your backup private. Never share cookies or passwords.
 Read README.md for help with missing uploads or browser setup.
+
+Import the ZIP directly from videos or Starters. Repairs run automatically.
+Keep originals for recovery. Save any edits outside the backup folder.

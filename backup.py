@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.6"""
+"""FlashThemes Export Tool 1.0.7"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -370,10 +370,10 @@ class Archive:
             with ZipFile(buf) as z:
                 if z.testzip():
                     raise ValueError()
-            atomic(target, buf.getvalue())
+            return buf.getvalue()
 
         if not target.exists():
-            package({})
+            atomic(target, package({}))
         if original_only:
             return dict(file=target.name, pending=list(needed), issues=issues)
         extras = {}
@@ -416,11 +416,29 @@ class Archive:
                                 extras[name] = old
             except Exception:
                 pass
-        package(extras)
+        # Convert in memory. Publish only a verified ZIP, never a second project.
+        packed = package(extras)
+        compatibility = None
+        try:
+            from compat import convert
+            compatibility = convert(io.BytesIO(packed), destination=target)
+        except Exception as exc:
+            print("Project repair failed", exc)
+            compatibility = {"error": str(exc)}
+            issues.append("Project repair failed. Check the archive before importing.")
+            # Keep a previous completed export if a retry fails.
+            if not target.exists() or target.read_bytes() == data:
+                atomic(target, packed)
+        else:
+            if compatibility is None:
+                atomic(target, packed)
+            elif compatibility["warnings"]:
+                issues.extend(compatibility["warnings"])
         return dict(
             file=target.name,
             sha256=digest(target.read_bytes()),
             added=list(extras),
+            compatibility=compatibility,
             issues=issues,
         )
 
@@ -1555,10 +1573,27 @@ def main():
         help="Read saved Response JSON instead of live Studio listings",
     )
     p.add_argument("--version", action="version", version=__doc__)
+    p.add_argument("--convert", nargs="+", type=Path, help="Repair existing ZIPs offline and save beside the inputs")
+    p.add_argument("--check-runtime", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
+    if a.check_runtime:
+        from compat import check_runtime
+        check_runtime()
+        return 0
+    if a.convert:
+        from compat import convert
+        failed = False
+        for src in a.convert:
+            try:
+                result = convert(src)
+                failed |= bool(result["warnings"])
+            except Exception as exc:
+                print("Could not convert", src, exc)
+                failed = True
+        return int(failed)
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.6")
+        print("FlashThemes Export Tool 1.0.7")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos, imports, characters and pages are saved.")
