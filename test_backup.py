@@ -48,6 +48,9 @@ class Tests(unittest.TestCase):
                     "42", "AbC", "//movie_thumbs/thumb-AbC.png"
                 )
             self.assertEqual(len(calls), 6)
+            copy = root / "videos" / "Wrapper Offline" / result["file"]
+            self.assertEqual(Path(result["compatibility"]["file"]), copy)
+            self.assertTrue(copy.is_file())
             self.assertFalse(any("333" in p for p in calls))
             self.assertEqual(len(result["issues"]), 2)
             with ZipFile(root / "videos" / result["file"]) as z, ZipFile(

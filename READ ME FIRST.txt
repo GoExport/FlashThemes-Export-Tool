@@ -1,4 +1,4 @@
-FlashThemes Export Tool 1.0.6
+FlashThemes Export Tool 1.0.7
 
 Extract the entire download before starting. Keep the _internal folder.
 
@@ -15,3 +15,8 @@ Open videos for your projects and Characters for your designs.
 Check report.json, Characters/index.json and imports/index.json for missing items.
 Keep your backup private. Never share cookies or passwords.
 Read README.md for help with missing uploads or browser setup.
+
+Using Wrapper: Offline 2.1.0?
+Look inside videos or Starters for a folder called Wrapper Offline.
+Import the ZIP from that folder as a new project. If there is no extra
+copy for a project, try the original ZIP. Keep both copies.

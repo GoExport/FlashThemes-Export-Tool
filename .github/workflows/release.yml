@@ -25,9 +25,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcairo2-dev pkg-config
+      - if: runner.os == 'macOS'
+        run: brew install cairo pkg-config
       - run: python -m pip install -r requirements.txt "pyinstaller>=6.12,<7"
       - run: python -m unittest
-      - run: python -m PyInstaller --noconfirm --onedir --console --name FlashThemes-Export-Tool --collect-all selenium backup.py
+      - run: python -m PyInstaller --noconfirm --onedir --console --name FlashThemes-Export-Tool --collect-all selenium --collect-all imageio_ffmpeg backup.py
       - name: Test and package
         shell: bash
         run: |
@@ -37,6 +41,7 @@ jobs:
           name="$app-$version-${{ matrix.platform }}"
           folder="dist/$app"
           "$folder/$app" --version | grep -F "FlashThemes Export Tool $version"
+          "$folder/$app" --check-runtime
           cp LICENSE README.md "READ ME FIRST.txt" "$folder/"
           if [[ "$RUNNER_OS" == macOS ]]; then
             printf '%s\n' '#!/bin/bash' 'cd "$(dirname "$0")" || exit 1' 'exec ./FlashThemes-Export-Tool' > "$folder/Start Export.command"
