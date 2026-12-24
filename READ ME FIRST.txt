@@ -16,7 +16,5 @@ Check report.json, Characters/index.json and imports/index.json for missing item
 Keep your backup private. Never share cookies or passwords.
 Read README.md for help with missing uploads or browser setup.
 
-Using Wrapper: Offline 2.1.0?
-Look inside videos or Starters for a folder called Wrapper Offline.
-Import the ZIP from that folder as a new project. If there is no extra
-copy for a project, try the original ZIP. Keep both copies.
+Import the ZIP directly from videos or Starters. Repairs run automatically.
+Keep originals for recovery. Save any edits outside the backup folder.

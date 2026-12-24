@@ -370,10 +370,10 @@ class Archive:
             with ZipFile(buf) as z:
                 if z.testzip():
                     raise ValueError()
-            atomic(target, buf.getvalue())
+            return buf.getvalue()
 
         if not target.exists():
-            package({})
+            atomic(target, package({}))
         if original_only:
             return dict(file=target.name, pending=list(needed), issues=issues)
         extras = {}
@@ -416,14 +416,24 @@ class Archive:
                                 extras[name] = old
             except Exception:
                 pass
-        package(extras)
+        # Convert in memory. Publish only a verified ZIP, never a second project.
+        packed = package(extras)
         compatibility = None
         try:
             from compat import convert
-            compatibility = convert(target, automatic=True)
+            compatibility = convert(io.BytesIO(packed), destination=target)
         except Exception as exc:
-            print("Wrapper Offline copy failed", exc)
+            print("Project repair failed", exc)
             compatibility = {"error": str(exc)}
+            issues.append("Project repair failed. Check the archive before importing.")
+            # Keep a previous completed export if a retry fails.
+            if not target.exists() or target.read_bytes() == data:
+                atomic(target, packed)
+        else:
+            if compatibility is None:
+                atomic(target, packed)
+            elif compatibility["warnings"]:
+                issues.extend(compatibility["warnings"])
         return dict(
             file=target.name,
             sha256=digest(target.read_bytes()),
@@ -1563,7 +1573,7 @@ def main():
         help="Read saved Response JSON instead of live Studio listings",
     )
     p.add_argument("--version", action="version", version=__doc__)
-    p.add_argument("--convert", nargs="+", type=Path, help="Make Wrapper Offline copies of existing ZIPs offline")
+    p.add_argument("--convert", nargs="+", type=Path, help="Repair existing ZIPs offline and save beside the inputs")
     p.add_argument("--check-runtime", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
     if a.check_runtime:

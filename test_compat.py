@@ -13,7 +13,8 @@ class Compatibility(unittest.TestCase):
                 z.writestr('ugc.xml','<theme id="ugc"><char id="c-123"/></theme>')
                 z.writestr('ugc.char.c-123.xml','<cc_char><component type="bodyshape" theme_id="family" component_id="adam"/><component type="skeleton" theme_id="family" component_id="adam_001"/><component type="eye" theme_id="family" component_id="123456789"/></cc_char>')
             original = path.read_bytes()
-            result = convert(path,automatic=True)
+            result = convert(path)
+            self.assertTrue(Path(result["file"]).samefile(path.with_name("Example (repaired).zip")))
             self.assertEqual(original,path.read_bytes())
             self.assertEqual(result['characters'],1)
             with ZipFile(result['file']) as z:

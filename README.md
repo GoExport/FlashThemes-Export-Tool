@@ -46,11 +46,11 @@ Check **Characters/index.json**. Each character gets a folder named after its ID
 
 ## Open a project in Wrapper: Offline 2.1.0
 
-During a normal export the tool makes a separate copy for projects with character designs or media that need conversion. Look in **videos/Wrapper Offline** or **Starters/Wrapper Offline**. Import that ZIP as a new project. If there is no extra copy, use the original ZIP and check the report for warnings.
+Open **videos** for movies or **Starters** for starters. Import the ZIP directly. The tool automatically repairs projects during export. Keep **originals** for recovery. Older backup folders may still contain a Wrapper Offline subfolder from a previous version. The tool leaves those files alone.
 
-Keep the original. The extra copy uses new asset IDs, substitutes matching stock parts for likely custom parts when possible, and keeps characters editable. Supported imported-font captions become transparent pictures. You cannot edit their wording in Wrapper. Some MP3s are resampled to 44.1 kHz. Missing parts, unsupported fonts or effects can still prevent playback. Repeating an export replaces generated copies, so save your edits elsewhere.
+The repair step uses new asset IDs, substitutes matching stock parts for likely custom parts when possible, and keeps characters editable. Supported imported-font captions become transparent pictures. You cannot edit their wording in Wrapper. Some MP3s are resampled to 44.1 kHz. Missing parts, unsupported fonts or effects can still prevent playback. Repeating an export replaces generated copies, so save your edits elsewhere.
 
-Already have a ZIP? Run `py backup.py --convert "My Movie.zip"` from source to make a copy beside it without signing in. The packaged executable also accepts `--convert`.
+Already have a ZIP? Run `py backup.py --convert "My Movie.zip"` from source to save `My Movie (repaired).zip` beside it without signing in. The packaged executable also accepts `--convert`.
 
 ## Python and advanced options
 

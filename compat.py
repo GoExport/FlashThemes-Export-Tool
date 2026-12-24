@@ -305,11 +305,15 @@ STOCK = {
 }
 
 
-def convert(src, automatic=False):
-    src = Path(src)
-    if src.parent.name in ("Wrapper Offline","WeAnimate"):
-        raise ValueError("Choose the original ZIP")
-    dest = src.parent / "Wrapper Offline" / src.name
+def convert(src, *, destination=None):
+    automatic = destination is not None
+    if automatic:
+        dest = Path(destination)
+    else:
+        src = Path(src)
+        if src.stem.endswith(" (repaired)"):
+            raise ValueError("Choose the original ZIP")
+        dest = src.with_name(src.stem + " (repaired).zip")
     warnings = []
     with ZipFile(src) as z:
         names = z.namelist()
@@ -476,7 +480,7 @@ def convert(src, automatic=False):
             path.replace(dest)
     for warning in warnings:
         print("Warning", warning)
-    print("Wrapper Offline copy saved to", dest.resolve())
+    print("Project saved to", dest.resolve())
     return dict(
         file=str(dest.resolve()),
         warnings=warnings,
