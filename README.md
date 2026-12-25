@@ -28,6 +28,8 @@ If your computer blocks the unsigned app, ask a trusted adult or use the Python 
 
 ## Check your backup
 
+If the dashboard stalls, the tool tries up to three times and waits up to 45 seconds after each click. If the count still looks wrong, press Enter to stop and rerun in the same folder. Type **PARTIAL** only if you want to save what was found now. The tool temporarily disables QuickEdit in supported Windows consoles. If you see Select in the title bar, press Esc.
+
 Open **videos** and compare the ZIP count with your dashboard, including drafts. Keep **originals** too. Check **report.json** for missing files. **pages** contains screenshots. Keep the whole folder private and copy it to another drive. Run again in the same location to resume. Use a fresh output folder for a new snapshot after editing projects.
 
 **Imports can be incomplete.** The tool tries to list starters, backgrounds, imported characters, props, fonts, videos and sounds. If the Studio field is missing, the tool automatically tries the XML library. That fallback is experimental. Automatic Studio access can fail even when your dashboard works. Check **imports/index.json** for errors. An empty list after a catalog error does not mean you have no uploads. The tested fallback uses saved catalog responses. Starters have their own **Starters** folder.

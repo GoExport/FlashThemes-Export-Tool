@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.7"""
+"""FlashThemes Export Tool 1.0.8"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -1255,33 +1255,75 @@ class Session:
             print(f"Dashboard {len(self.cards)}/{total}", flush=True)
             self.report["inventory"] = {k: v[1] for k, v in self.cards.items()}
             self.record()
-            more = visible(d, "#more_animations .loaded a")
             if total is not None and len(self.cards) >= total:
                 break
-            if not more:
+            if page == self.args.max_pages:
+                self.errors.append("Dashboard page limit reached")
                 break
-            previous = set(self.cards)
-            self.pause()
-            try:
-                more[0].click()
-
-                def changed():
-                    guard(d)
-                    s = ready()
-                    if s and any(row[0] not in previous for row in s["rows"]):
-                        return s
-
-                state = wait_for(changed)
-            except Stop:
-                raise
-            except Exception:
-                state = None
+            state = self.next_video_batch(ready)
             if not state:
                 self.errors.append("More did not add any videos")
                 break
         if len(self.cards) != total:
             self.errors.append("dashboard count mismatch")
+            self.record()
+            expected = total if total is not None else "unknown"
+            print(f"WARNING: Incomplete dashboard. Found {len(self.cards)} of {expected} videos.",
+                  "No more videos will be downloaded unless you retry.", flush=True)
+            if not sys.stdin or not sys.stdin.isatty() or input(
+                "Press Enter to stop and run again later, or type PARTIAL to save only the videos found: "
+            ).strip().upper() != "PARTIAL":
+                raise Stop("Incomplete dashboard. Run again in the same backup folder.")
         self.record()
+
+    def next_video_batch(self, ready):
+        d = self.d
+
+        def changed():
+            guard(d)
+            current = ready()
+            if current:
+                if any(o != self.uid for o in current["owners"]):
+                    raise Stop("Dashboard account changed")
+                if any(re.fullmatch(ID, row[0]) and row[0] not in self.cards
+                       for row in current["rows"]):
+                    return current
+
+        def available():
+            # A late response can arrive while the button is hidden or during backoff.
+            fresh = changed()
+            if fresh:
+                return fresh, None
+            buttons = visible(d, "#more_animations .loaded a")
+            if buttons:
+                return None, buttons[0]
+
+        reason = "More button unavailable"
+        for attempt in range(1, 4):
+            if attempt > 1:
+                time.sleep(2 ** (attempt - 1))
+            self.pause()
+            try:
+                result = wait_for(available, 10)
+                if result:
+                    current, button = result
+                    if current:
+                        return current
+                    button.click()
+                    current = wait_for(changed, 45)
+                    if current:
+                        return current
+                    reason = "No new videos after 45 seconds"
+                else:
+                    reason = "More button unavailable"
+            except Stop:
+                raise
+            except Exception as exc:
+                reason = type(exc).__name__
+            message = f"After {len(self.cards)} videos, attempt {attempt}/3: {reason}"
+            self.report.setdefault("dashboard_retries", []).append(message)
+            print(message, flush=True)
+        return changed()
 
     def download(self):
         archive = Archive(self.root, self.fetch)
@@ -1593,7 +1635,7 @@ def main():
         return int(failed)
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.7")
+        print("FlashThemes Export Tool 1.0.8")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos, imports, characters and pages are saved.")
@@ -1702,6 +1744,8 @@ def main():
             len([m for m in movies.values() if "file" in m]),
             "ZIPs saved. See report.json.",
         )
+        if "dashboard count mismatch" in s.errors:
+            print("WARNING: Partial backup. Run again to find the remaining videos.")
         return int(bool(s.errors or any(m["issues"] for m in movies.values())))
     except (Stop, KeyboardInterrupt) as reason:
         if hasattr(s, "root"):
@@ -1726,6 +1770,34 @@ def show_folder(folder):
         print("Press Windows + R, paste the path above and press Enter.", flush=True)
 
 
+def protect_console():
+    """Temporarily disable QuickEdit on a Windows console input handle."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetStdHandle.argtypes = [wintypes.DWORD]
+        kernel.GetStdHandle.restype = wintypes.HANDLE
+        kernel.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        handle = kernel.GetStdHandle(-10)
+        mode = wintypes.DWORD()
+        if kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+            return disable_quickedit(kernel.SetConsoleMode, handle, mode.value)
+    except (AttributeError, OSError, ValueError):
+        pass
+    return None
+
+
+def disable_quickedit(set_mode, handle, original):
+    quick_edit, extended = 0x40, 0x80
+    if original & quick_edit and set_mode(handle, (original | extended) & ~quick_edit):
+        return lambda: set_mode(handle, original | extended)
+    return None
+
+
 def run():
     try:
         return main()
@@ -1740,7 +1812,12 @@ def run():
         return 2
 
 if __name__ == "__main__":
-    code = run()
+    restore = protect_console()
+    try:
+        code = run()
+    finally:
+        if restore:
+            restore()
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         print("Export finished." if not code else "Some items may be missing. Check the messages above. Run again to resume.")
         try:

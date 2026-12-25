@@ -1,4 +1,4 @@
-FlashThemes Export Tool 1.0.7
+FlashThemes Export Tool 1.0.8
 
 Extract the entire download before starting. Keep the _internal folder.
 
