@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.8"""
+"""FlashThemes Export Tool 1.0.9"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -517,6 +517,20 @@ def video_parts(driver, size):
         return bytes(data)
     finally:
         driver.execute_script("delete window.__ftVideoBlob")
+
+
+CENTER_MORE = """
+arguments[0].scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+"""
+ACTIVATE_MORE = """
+const a=arguments[0];
+if(!a.isConnected || !a.matches('#more_animations .loaded a') ||
+   !a.getClientRects().length || a.closest('[inert],[aria-disabled="true"],[disabled]') ||
+   [...document.querySelectorAll('dialog[open],[aria-modal="true"],iframe[src*="challenges.cloudflare.com"]')]
+     .some(e=>e.getClientRects().length)) return false;
+a.click();
+return true;
+"""
 
 
 def visible(d, css):
@@ -1309,7 +1323,18 @@ class Session:
                     current, button = result
                     if current:
                         return current
-                    button.click()
+                    d.execute_script(CENTER_MORE, button)
+                    try:
+                        button.click()
+                    except Exception as exc:
+                        if type(exc).__name__ != "ElementClickInterceptedException":
+                            raise
+                        current = changed()
+                        if current:
+                            return current
+                        if not d.execute_script(ACTIVATE_MORE, button):
+                            raise
+                        print("More was covered. Activated the dashboard link directly.", flush=True)
                     current = wait_for(changed, 45)
                     if current:
                         return current
@@ -1635,7 +1660,7 @@ def main():
         return int(failed)
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.8")
+        print("FlashThemes Export Tool 1.0.9")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos, imports, characters and pages are saved.")

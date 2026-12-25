@@ -6,6 +6,10 @@ from tempfile import TemporaryDirectory
 import backup as b
 
 
+class ElementClickInterceptedException(Exception):
+    pass
+
+
 class Dashboard:
     current_url = b.SITE + "/dashboard/#videos"
 
@@ -21,6 +25,8 @@ class Dashboard:
         return True
 
     def click(self):
+        if self.mode == "covered":
+            raise ElementClickInterceptedException()
         self.clicks += 1
         if self.mode == "error" and self.clicks == 1:
             raise RuntimeError()
@@ -28,7 +34,13 @@ class Dashboard:
             self.due = self.now + ({"slow": 20, "late": 46}.get(self.mode, 1)
                                    if self.clicks == 1 else 1)
 
-    def execute_script(self, script):
+    def execute_script(self, script, *args):
+        if script == b.CENTER_MORE:
+            return
+        if script == b.ACTIVATE_MORE:
+            self.clicks += 1
+            self.due = self.now + 1
+            return True
         if script != b.SCAN:
             return self.mode == "challenge" and self.clicks > 0
         if self.due and self.now >= self.due:
@@ -52,7 +64,7 @@ class Pagination(unittest.TestCase):
         return self.session
 
     def test_full_inventory(self):
-        for total, mode in [(69, "normal"), (218, "normal"), (218, "slow"),
+        for total, mode in [(14, "covered"), (99, "covered"), (219, "covered"), (218, "covered"), (69, "normal"), (218, "normal"), (218, "slow"),
                             (218, "error"), (218, "late")]:
             with self.subTest(mode=mode, total=total):
                 session = self.scan(total, mode)

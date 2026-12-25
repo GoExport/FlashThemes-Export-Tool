@@ -4,6 +4,8 @@ Save FlashThemes projects before the site closes. You get editable project ZIPs,
 
 **[Download the latest release](https://github.com/GoExport/FlashThemes-Export-Tool/releases/latest)**
 
+**New in 1.0.9** The tool scrolls to the More button and can activate it directly if something covers it. If your last backup stopped at 10 videos, run again in the same folder and check that the dashboard count reaches your total.
+
 ## Which file should I download?
 
 Open **Assets** on the release page. Skip the two files called Source code unless you want to run Python.
