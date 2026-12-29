@@ -11,6 +11,8 @@ Save FlashThemes projects before the site closes. You get editable project ZIPs,
 >
 > This disclosure is provided in the interest of transparency with users, contributors, and the wider open-source community.
 
+**New in 1.1.0** Added a disclaimer of AI usage. The tool itself works the same as 1.0.9.
+
 **New in 1.0.9** The tool scrolls to the More button and can activate it directly if something covers it. If your last backup stopped at 10 videos, run again in the same folder and check that the dashboard count reaches your total.
 
 ## Which file should I download?

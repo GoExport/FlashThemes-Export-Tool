@@ -1,4 +1,4 @@
-"""FlashThemes Export Tool 1.0.9"""
+"""FlashThemes Export Tool 1.1.0"""
 
 import argparse, base64, hashlib, io, json, os, re, sys, time
 from pathlib import Path
@@ -1660,7 +1660,7 @@ def main():
         return int(failed)
     if getattr(sys, "frozen", False) and len(sys.argv) == 1:
         a.out = Path.home() / "FlashThemes-backup"
-        print("FlashThemes Export Tool 1.0.9")
+        print("FlashThemes Export Tool 1.1.0")
         print("1. Sign in to your own account in the browser that opens.")
         print("2. Go to Dashboard > Videos. Come back here and press Enter.")
         print("3. Leave the browser open while your videos, imports, characters and pages are saved.")
